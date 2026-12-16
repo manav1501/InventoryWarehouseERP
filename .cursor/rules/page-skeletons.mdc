@@ -1,0 +1,23 @@
+---
+description: Always ship advanced page skeletons and loaders for every new or updated screen
+alwaysApply: true
+---
+
+# Page skeletons & loaders (required)
+
+Whenever you add or change a page, route, or async panel in this ERP:
+
+1. **Lazy routes** — keep pages behind `Suspense` with `RoutePageSkeleton` (or `PageSkeleton` with the correct `variant`). Never leave a blank white flash.
+2. **Pick the right variant** via `skeletonVariantForPath` / `PageSkeleton`:
+   - `dashboard` — overview / home
+   - `list` / `catalog` — tables with KPIs + optional section nav
+   - `detail` — record detail
+   - `form` — create/edit/invite
+   - `table` — table-only panels
+   - public auth — `AuthFormSkeleton` when the sign-in shell itself is async
+3. **Hydration** — app routes already gate via `HydratedOutlet` (`PageReady` + `RoutePageSkeleton`). If a page still reads domain data before ready, return `<PageSkeleton … />` early.
+4. **Inline async** — buttons/modals use `InlineLoader` (e.g. “Saving…”, “Verifying…”); never block the whole shell for tiny actions.
+5. **Visual bar** — skeletons must use `sf-surface` / `sf-skeleton` chrome (header, KPI, table toolbar) so loaders match the advanced UI—not plain gray boxes.
+6. **A11y** — loaders expose `role="status"` and a clear `aria-label` (built into `PageSkeleton` / `Frame`).
+
+Do not ship a new module page without a skeleton path for first paint and route transitions.
