@@ -17,6 +17,7 @@ import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { DataTable } from '@/components/tables/DataTable'
 import { Button } from '@/components/ui/button'
 import { Field, SelectInput, TextArea, TextInput } from '@/components/ui/field'
+import { Modal } from '@/components/ui/overlay'
 import { can } from '@/config/permissions'
 import { useCurrentUser } from '@/hooks/useSession'
 import { cn } from '@/lib/cn'
@@ -906,7 +907,7 @@ export function RequisitionPage() {
         <Kpi label="Open line qty" value={formatQty(stats.linesQty)} hint="Units still requested" />
       </div>
 
-      {!data.requisitions.length && !open ? (
+      {!data.requisitions.length ? (
         <Panel large>
           <EmptyState
             title="No requisitions yet"
@@ -955,85 +956,88 @@ export function RequisitionPage() {
         />
       )}
 
-      {open ? (
-        <Panel large className="max-w-2xl">
-          <SectionHeading title="New requisition" hint="Add one or more product lines, then convert to a draft PO when ready." />
-          <form
-            className="space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const ok = run(
-                () =>
-                  createRequisition({
-                    warehouseId,
-                    notes,
-                    lines: lines.map((l) => ({ productId: l.productId, qty: Number(l.qty) })),
-                  }),
-                'Requisition created',
-              )
-              if (ok) {
-                setOpen(false)
-                setNotes('')
-                setLines([{ productId: data.products.find((p) => !p.deletedAt)?.id ?? '', qty: 10 }])
-              }
-            }}
-          >
-            <Field label="Warehouse">
-              <SelectInput value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
-                {data.warehouses.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </SelectInput>
-            </Field>
-            {lines.map((line, index) => (
-              <div key={index} className="grid gap-2 sm:grid-cols-[1fr_100px]">
-                <Field label={index === 0 ? 'Product' : ' '}>
-                  <SelectInput
-                    value={line.productId}
-                    onChange={(e) => setLines((rows) => rows.map((r, i) => (i === index ? { ...r, productId: e.target.value } : r)))}
-                  >
-                    {data.products
-                      .filter((p) => !p.deletedAt)
-                      .slice(0, 80)
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.sku} · {p.name}
-                        </option>
-                      ))}
-                  </SelectInput>
-                </Field>
-                <Field label={index === 0 ? 'Qty' : ' '}>
-                  <TextInput
-                    type="number"
-                    min={1}
-                    value={line.qty}
-                    onChange={(e) => setLines((rows) => rows.map((r, i) => (i === index ? { ...r, qty: Number(e.target.value) } : r)))}
-                  />
-                </Field>
-              </div>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setLines((rows) => [...rows, { productId: data.products.find((p) => !p.deletedAt)?.id ?? '', qty: 5 }])}
-            >
-              Add line
-            </Button>
-            <Field label="Notes">
-              <TextArea value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </Field>
-            <div className="flex gap-2">
-              <Button type="submit">Submit</Button>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                Cancel
-              </Button>
+      <Modal
+        open={open}
+        onOpenChange={setOpen}
+        title="New requisition"
+        description="Add one or more product lines, then convert to a draft PO when ready."
+        wide
+      >
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const ok = run(
+              () =>
+                createRequisition({
+                  warehouseId,
+                  notes,
+                  lines: lines.map((l) => ({ productId: l.productId, qty: Number(l.qty) })),
+                }),
+              'Requisition created',
+            )
+            if (ok) {
+              setOpen(false)
+              setNotes('')
+              setLines([{ productId: data.products.find((p) => !p.deletedAt)?.id ?? '', qty: 10 }])
+            }
+          }}
+        >
+          <Field label="Warehouse">
+            <SelectInput value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+              {data.warehouses.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+          {lines.map((line, index) => (
+            <div key={index} className="grid gap-2 sm:grid-cols-[1fr_100px]">
+              <Field label={index === 0 ? 'Product' : ' '}>
+                <SelectInput
+                  value={line.productId}
+                  onChange={(e) => setLines((rows) => rows.map((r, i) => (i === index ? { ...r, productId: e.target.value } : r)))}
+                >
+                  {data.products
+                    .filter((p) => !p.deletedAt)
+                    .slice(0, 80)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.sku} · {p.name}
+                      </option>
+                    ))}
+                </SelectInput>
+              </Field>
+              <Field label={index === 0 ? 'Qty' : ' '}>
+                <TextInput
+                  type="number"
+                  min={1}
+                  value={line.qty}
+                  onChange={(e) => setLines((rows) => rows.map((r, i) => (i === index ? { ...r, qty: Number(e.target.value) } : r)))}
+                />
+              </Field>
             </div>
-          </form>
-        </Panel>
-      ) : null}
+          ))}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setLines((rows) => [...rows, { productId: data.products.find((p) => !p.deletedAt)?.id ?? '', qty: 5 }])}
+          >
+            Add line
+          </Button>
+          <Field label="Notes">
+            <TextArea value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </Field>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit">Submit</Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   )
 }
