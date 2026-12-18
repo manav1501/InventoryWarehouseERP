@@ -3,7 +3,8 @@ import { persist } from 'zustand/middleware'
 import { createId } from '@/lib/id'
 import type { PasswordResetToken, Session } from '@/types'
 
-const TWELVE_HOURS = 12 * 60 * 60 * 1000
+/** Demo sessions stay signed in until explicit logout (no overnight expiry). */
+const SESSION_TTL_MS = 100 * 365.25 * 24 * 60 * 60 * 1000
 const OTP_TTL_MS = 5 * 60 * 1000
 const REMEMBER_DAYS = 14
 const RESET_TTL_MS = 30 * 60 * 1000
@@ -64,7 +65,7 @@ export const useAuthStore = create<AuthStore>()(
             rememberedDevice: skipMfa,
             profileComplete: false,
             createdAt: new Date(now).toISOString(),
-            expiresAt: new Date(now + TWELVE_HOURS).toISOString(),
+            expiresAt: new Date(now + SESSION_TTL_MS).toISOString(),
           },
         })
       },
@@ -117,7 +118,7 @@ export const useAuthStore = create<AuthStore>()(
       touchLogin: () =>
         set((state) =>
           state.session
-            ? { session: { ...state.session, expiresAt: new Date(Date.now() + TWELVE_HOURS).toISOString() } }
+            ? { session: { ...state.session, expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString() } }
             : state,
         ),
       clearRememberedDevice: (userId) =>
@@ -176,6 +177,18 @@ export const useAuthStore = create<AuthStore>()(
         resetTokens: state.resetTokens,
         // Never persist OTP codes or attempt counters as secrets.
       }),
+      // Revive sessions that were saved under the old 12-hour TTL.
+      onRehydrateStorage: () => (state) => {
+        if (!state?.session) return
+        const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString()
+        state.session = { ...state.session, expiresAt }
+        // Persist the bump so a later boot does not re-hit the old expiry.
+        queue Promise.resolve().then(() => {
+          const current = useAuthStore.getState().session
+          if (!current) return
+          useAuthStore.setState({ session: { ...current, expiresAt } })
+        })
+      },
     },
   ),
 )
