@@ -180,14 +180,10 @@ export const useAuthStore = create<AuthStore>()(
       // Revive sessions that were saved under the old 12-hour TTL.
       onRehydrateStorage: () => (state) => {
         if (!state?.session) return
-        const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString()
-        state.session = { ...state.session, expiresAt }
-        // Persist the bump so a later boot does not re-hit the old expiry.
-        queue Promise.resolve().then(() => {
-          const current = useAuthStore.getState().session
-          if (!current) return
-          useAuthStore.setState({ session: { ...current, expiresAt } })
-        })
+        state.session = {
+          ...state.session,
+          expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString(),
+        }
       },
     },
   ),
